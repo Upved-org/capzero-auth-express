@@ -1,0 +1,11 @@
+# CapZero Auth for Express
+
+Run a customer-facing Express app or use its protected API as the resource server for a separate browser or mobile client. It uses authorization code with S256 PKCE and checks each protected request against the registered issuer.
+
+1. Install Node.js 24 or later. Run `npm ci` and copy `.env.example` to `.env`.
+2. In CapZero Auth, connect an app. For this example use `https://localhost:3000/callback`, `https://localhost:3000/signed-out` and `https://localhost:3000/api/me`. Copy the issuer, client ID and API resource into the environment file. Issue a server credential and set its ID and value only on this server.
+3. Serve the app over HTTPS. Use a trusted local development certificate and key, set `TLS_CERT` and `TLS_KEY` to their local paths, then run `npm run dev`. Alternatively terminate HTTPS at a reverse proxy in front of the loopback listener. Configure the proxy to omit request query strings, cookies and authorization headers from logs.
+4. Invite an address in Customers. Open the app, sign in with its code, then call the protected API. Refresh and sign out using the account buttons. Suspension at the issuer denies the next API request.
+5. For a separate frontend use its exact origin as `APP_ORIGIN` and register that client's callback. The frontend sends a Bearer access token to this server's `GET /api/me`. Only the server receives the introspection credential. The API allows the configured browser origin.
+
+The server-only `authRoute(request)`, `sessionIdentity(request)` and `protectedApi(request)` exports also work in Node-based server frameworks that adapt standard Web requests. Sessions in this example use a private SQLite directory for a single persistent process. Multi-instance deployments need a shared transactional store. Run `npm test` for the synthetic OIDC and isolation checks.

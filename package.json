@@ -1,0 +1,25 @@
+{
+  "name": "capzero-auth-express",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "exports": {
+    ".": "./lib/handler.js",
+    "./api": "./lib/api.js"
+  },
+  "scripts": {
+    "dev": "node --env-file=.env server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check lib/handler.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5",
+    "openid-client": "6.9.1",
+    "cookie": "^1"
+  }
+}

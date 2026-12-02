@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.data/
+certificates/
+*.pem
+*.key
+*.sqlite*
