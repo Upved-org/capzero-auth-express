@@ -9,3 +9,7 @@ Run a customer-facing Express app or use its protected API as the resource serve
 5. For a separate frontend use its exact origin as `APP_ORIGIN` and register that client's callback. The frontend sends a Bearer access token to this server's `GET /api/me`. Only the server receives the introspection credential. The API allows the configured browser origin.
 
 The server-only `authRoute(request)`, `sessionIdentity(request)` and `protectedApi(request)` exports also work in Node-based server frameworks that adapt standard Web requests. Sessions in this example use a private SQLite directory for a single persistent process. Multi-instance deployments need a shared transactional store. Run `npm test` for the synthetic OIDC and isolation checks.
+
+## Add to an existing application
+
+Mount the routes from server.js on your HTTPS application. Keep the `lib/` modules on the server, set the registered issuer and audience, and supply the API credential through your server environment. Call `protectedApi` for a bearer-token resource and `sessionIdentity` before serving an authenticated page. Retain the origin check on session-changing POST requests and the pending revocation retry.
