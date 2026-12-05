@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import test from "node:test";
-import { authRoute, protectedApi, retryRevocations } from "../lib/handler.js";
+import { authRoute, protectedApi, inspectSessionIdentity, retryRevocations } from "../lib/handler.js";
 import { begin, redeem, rotate, revoke, endAddress } from "../lib/oidc.js";
 
 import { publicSettings } from "../lib/settings.js";
@@ -33,7 +33,7 @@ function fixture(t) {
   let lastRevocation;
   let sequence = 0;
   const active = new Set();
-  const verifier = { available: true, before: async () => {} };
+  const verifier = { available: true, subject: "customer", before: async () => {} };
   function idToken() {
     const now = Math.floor(Date.now() / 1000);
     const part = (value) =>
@@ -78,7 +78,7 @@ function fixture(t) {
           ? {
               active: true,
               iss: issuer,
-              sub: "customer",
+              sub: verifier.subject,
               client_id: clientId,
               aud: resource,
               exp: Math.floor(Date.now() / 1000) + 300,
@@ -182,8 +182,18 @@ test("a browser can reauthenticate after revocation and keeps its session throug
   const old = await signIn(await login());
   assert.equal((await (await account(old)).json()).subject, "customer");
   assert.equal((await login(old)).headers.get("location"), origin + "/account");
+  const inspect = (cookie) => inspectSessionIdentity(request("/account", "GET", cookie));
+  assert.equal(await inspect(undefined), null);
+  assert.equal(await inspect("__Host-capzero-session=unknown"), null);
+  const pendingLogin = await login();
+  assert.equal(await inspect(cookieFrom(pendingLogin)), null);
+  assert.equal((await inspect(old)).subject, "customer");
+  verifier.subject = "another-customer";
+  assert.equal(await inspect(old), null);
+  verifier.subject = "customer";
   verifier.available = false;
   assert.equal((await account(old)).status, 401);
+  await assert.rejects(inspect(old), /verification is unavailable/i);
   const outage = await login(old);
   assert.equal(outage.status, 503);
   assert.equal(outage.headers.get("set-cookie"), null);
@@ -191,6 +201,7 @@ test("a browser can reauthenticate after revocation and keeps its session throug
   assert.equal((await account(old)).status, 200);
   const [oldAccess] = active;
   active.delete(oldAccess);
+  assert.equal(await inspect(old), null);
   assert.equal((await account(old)).status, 401);
   // A second tab refreshes while the first login is waiting on the old access verdict.
   const waiting = Promise.withResolvers();
@@ -231,4 +242,12 @@ test("a browser can reauthenticate after revocation and keeps its session throug
     headers: { authorization: "Bearer " + oldAccess },
   });
   assert.equal((await protectedApi(retired)).status, 401);
+});
+
+test("a closed session store propagates an operational error", async (t) => {
+  const {origin} = fixture(t);
+  const db = environmentDatabase(publicSettings());
+  db.close();
+  const request = new Request(origin+"/account",{headers:{cookie:"__Host-capzero-session=fixture"}});
+  await assert.rejects(inspectSessionIdentity(request), /database is not open/i);
 });
