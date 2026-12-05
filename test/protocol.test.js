@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import test from "node:test";
-import { authRoute, protectedApi, retryRevocations } from "../lib/handler.js";
+import { authRoute, protectedApi, inspectSessionIdentity, retryRevocations } from "../lib/handler.js";
 import { begin, redeem, rotate, revoke, endAddress } from "../lib/oidc.js";
 
 import { publicSettings } from "../lib/settings.js";
@@ -182,8 +182,12 @@ test("a browser can reauthenticate after revocation and keeps its session throug
   const old = await signIn(await login());
   assert.equal((await (await account(old)).json()).subject, "customer");
   assert.equal((await login(old)).headers.get("location"), origin + "/account");
+  const inspect = (cookie) => inspectSessionIdentity(request("/account", "GET", cookie));
+  assert.equal(await inspect(undefined), null);
+  assert.ok((await inspect(old))?.subject);
   verifier.available = false;
   assert.equal((await account(old)).status, 401);
+  await assert.rejects(inspect(old), /verification is unavailable/i);
   const outage = await login(old);
   assert.equal(outage.status, 503);
   assert.equal(outage.headers.get("set-cookie"), null);
@@ -191,6 +195,7 @@ test("a browser can reauthenticate after revocation and keeps its session throug
   assert.equal((await account(old)).status, 200);
   const [oldAccess] = active;
   active.delete(oldAccess);
+  assert.equal(await inspect(old), null);
   assert.equal((await account(old)).status, 401);
   // A second tab refreshes while the first login is waiting on the old access verdict.
   const waiting = Promise.withResolvers();

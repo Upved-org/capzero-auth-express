@@ -10,6 +10,8 @@ Run a customer-facing Express app or use its protected API as the resource serve
 
 The server-only `authRoute(request)`, `sessionIdentity(request)` and `protectedApi(request)` exports also work in Node-based server frameworks that adapt standard Web requests. Sessions in this example use a private SQLite directory for a single persistent process. Multi-instance deployments need a shared transactional store. Run `npm test` for the synthetic OIDC and isolation checks.
 
+Page middleware can use `inspectSessionIdentity(request)` to choose a response. It returns the verified subject for an active session and `null` for a missing or rejected session. If the verifier or session store is unavailable, it throws. Serve a retryable 503 in that case and keep the browser’s session cookie. Use a 401 with a sign-in action when it returns `null`.
+
 ## Add to an existing application
 
 Mount the routes from server.js on your HTTPS application. Keep the `lib/` modules on the server, set the registered issuer and audience, and supply the API credential through your server environment. Call `protectedApi` for a bearer-token resource and `sessionIdentity` before serving an authenticated page. Retain the origin check on session-changing POST requests. Render a recovery form that posts to /login on a denied account page. Schedule retryRevocations periodically in long-running server or scheduled-job environments so queued grant revocations complete.
