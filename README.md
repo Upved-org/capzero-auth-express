@@ -10,7 +10,7 @@ Run a customer-facing Express app or use its protected API as the resource serve
 
 The server-only `authRoute(request)`, `sessionIdentity(request)` and `protectedApi(request)` exports also work in Node-based server frameworks that adapt standard Web requests. Sessions in this example use a private SQLite directory for a single persistent process. Multi-instance deployments need a shared transactional store. Run `npm test` for the synthetic OIDC and isolation checks.
 
-Page middleware can use `inspectSessionIdentity(request)` to choose a response. It returns the verified subject for an active session and `null` for a missing or rejected session. If the verifier or session store is unavailable, it throws. Serve a retryable 503 in that case and keep the browser’s session cookie. Use a 401 with a sign-in action when it returns `null`.
+Page middleware can use `inspectSessionIdentity(request)` to choose a response. It returns the verified subject for an active session and `null` for a missing or rejected session. If the verifier or session store is unavailable, it throws. Serve a retryable 503 in that case and keep the browser’s session cookie. Use a 401 with a sign-in action when it returns `null`. Leave the cookie for the existing `/login` recovery handler to retire atomically. The original `sessionIdentity` helper returns null during verifier outages.
 
 ## Add to an existing application
 

@@ -33,7 +33,7 @@ function fixture(t) {
   let lastRevocation;
   let sequence = 0;
   const active = new Set();
-  const verifier = { available: true, before: async () => {} };
+  const verifier = { available: true, subject: "customer", before: async () => {} };
   function idToken() {
     const now = Math.floor(Date.now() / 1000);
     const part = (value) =>
@@ -78,7 +78,7 @@ function fixture(t) {
           ? {
               active: true,
               iss: issuer,
-              sub: "customer",
+              sub: verifier.subject,
               client_id: clientId,
               aud: resource,
               exp: Math.floor(Date.now() / 1000) + 300,
@@ -184,7 +184,13 @@ test("a browser can reauthenticate after revocation and keeps its session throug
   assert.equal((await login(old)).headers.get("location"), origin + "/account");
   const inspect = (cookie) => inspectSessionIdentity(request("/account", "GET", cookie));
   assert.equal(await inspect(undefined), null);
-  assert.ok((await inspect(old))?.subject);
+  assert.equal(await inspect("__Host-capzero-session=unknown"), null);
+  const pendingLogin = await login();
+  assert.equal(await inspect(cookieFrom(pendingLogin)), null);
+  assert.equal((await inspect(old)).subject, "customer");
+  verifier.subject = "another-customer";
+  assert.equal(await inspect(old), null);
+  verifier.subject = "customer";
   verifier.available = false;
   assert.equal((await account(old)).status, 401);
   await assert.rejects(inspect(old), /verification is unavailable/i);
@@ -236,4 +242,12 @@ test("a browser can reauthenticate after revocation and keeps its session throug
     headers: { authorization: "Bearer " + oldAccess },
   });
   assert.equal((await protectedApi(retired)).status, 401);
+});
+
+test("a closed session store propagates an operational error", async (t) => {
+  const {origin} = fixture(t);
+  const db = environmentDatabase(publicSettings());
+  db.close();
+  const request = new Request(origin+"/account",{headers:{cookie:"__Host-capzero-session=fixture"}});
+  await assert.rejects(inspectSessionIdentity(request), /database is not open/i);
 });
