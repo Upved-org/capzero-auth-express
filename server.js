@@ -77,7 +77,16 @@ const escape = (text) =>
   );
 app.get("/account", async (req, res) => {
   const customer = await sessionIdentity(requestOf(req));
-  if (!customer) return res.status(401).send("Access denied.");
+  if (!customer)
+    return res
+      .status(401)
+      .type("html")
+      .send(
+        "<main><h1>Access denied</h1>" +
+          form("/refresh", "Refresh session") +
+          form("/login", "Sign in again") +
+          "</main>",
+      );
   res
     .type("html")
     .send(
